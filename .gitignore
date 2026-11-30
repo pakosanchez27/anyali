@@ -1,0 +1,3 @@
+/appbb-api/database/*.sqlite
+/appbb-api/.agents/
+/appbb-api/.claude/

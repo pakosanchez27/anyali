@@ -1,0 +1,82 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { MailPlus, ShieldCheck, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
+
+import { api } from '@/api/client'
+import type { Child, FamilyMember } from '@/api/schema'
+import { useFamily } from '@/family/family-provider'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+
+export function FamilyPage() {
+  const { activeFamily, families, setActiveFamilyId, replaceFamily } = useFamily()
+  const [members, setMembers] = useState<FamilyMember[]>([])
+  const [children, setChildren] = useState<Child[]>([])
+  const [loading, setLoading] = useState(true)
+  const [name, setName] = useState('')
+  const [timezone, setTimezone] = useState('')
+  const [countryCode, setCountryCode] = useState('')
+  const [inviteEmail, setInviteEmail] = useState('')
+  const [inviteRole, setInviteRole] = useState<'admin' | 'caregiver'>('caregiver')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      if (!activeFamily) { setLoading(false); return }
+      setLoading(true)
+      const [membersResponse, childrenResponse] = await Promise.all([api.listFamilyMembers(activeFamily.id), api.listChildren(activeFamily.id)])
+      if (!cancelled) {
+        setMembers(membersResponse.data)
+        setChildren(childrenResponse.data)
+        setName(activeFamily.name)
+        setTimezone(activeFamily.timezone)
+        setCountryCode(activeFamily.countryCode)
+        setLoading(false)
+      }
+    }
+    void load()
+    return () => { cancelled = true }
+  }, [activeFamily])
+
+  if (!activeFamily) return <p className="text-muted-foreground">No tienes una familia activa.</p>
+
+  const saveFamily = async (event: FormEvent) => {
+    event.preventDefault(); setSaving(true)
+    try {
+      const updated = await api.updateFamily(activeFamily.id, { name, timezone, countryCode: countryCode.toUpperCase() })
+      replaceFamily(updated)
+      toast.success('Familia actualizada')
+    } finally { setSaving(false) }
+  }
+
+  const invite = async (event: FormEvent) => {
+    event.preventDefault()
+    const member = await api.inviteFamilyMember(activeFamily.id, { email: inviteEmail, role: inviteRole, childIds: children.map(({ id }) => id) })
+    setMembers((current) => [...current, member]); setInviteEmail(''); toast.success('Invitación enviada')
+  }
+
+  const setRole = async (member: FamilyMember, role: FamilyMember['role']) => {
+    const updated = await api.updateFamilyMember(activeFamily.id, member.id, { role })
+    setMembers((current) => current.map((item) => item.id === updated.id ? updated : item))
+    toast.success('Rol actualizado')
+  }
+
+  const remove = async (member: FamilyMember) => {
+    await api.removeFamilyMember(activeFamily.id, member.id)
+    setMembers((current) => current.filter((item) => item.id !== member.id))
+    toast.success(member.status === 'invited' ? 'Invitación revocada' : 'Miembro eliminado')
+  }
+
+  const updatePermission = async (member: FamilyMember, child: Child, canView: boolean) => {
+    await api.updateChildPermission(activeFamily.id, child.id, member.id, { canView, canCreate: canView, canEdit: canView })
+    setMembers((current) => current.map((item) => item.id === member.id ? { ...item, childIds: canView ? [...new Set([...item.childIds, child.id])] : item.childIds.filter((id) => id !== child.id) } : item))
+    toast.success('Permiso actualizado')
+  }
+
+  return <div className="mx-auto max-w-3xl space-y-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-muted-foreground text-sm">Configuración</p><h1 className="text-3xl font-semibold tracking-tight">Familia y cuidadores</h1></div><label className="grid gap-1 text-sm font-medium"><span className="sr-only">Cambiar familia</span><select value={activeFamily.id} onChange={(event) => setActiveFamilyId(event.target.value)} className="bg-background h-10 rounded-md border px-3">{families.map((family) => <option key={family.id} value={family.id}>{family.name}</option>)}</select></label></div><Tabs defaultValue="family"><TabsList><TabsTrigger value="family">Familia</TabsTrigger><TabsTrigger value="members">Cuidadores <Badge variant="secondary" className="ml-1 px-1.5">{members.length}</Badge></TabsTrigger></TabsList><TabsContent value="family" className="mt-5"><Card><CardHeader><CardTitle className="text-base">Datos de la familia</CardTitle><CardDescription>La zona horaria determina a qué día pertenecen los registros.</CardDescription></CardHeader><CardContent><form className="grid gap-4" onSubmit={(event) => void saveFamily(event)}><div className="grid gap-2"><Label htmlFor="family-name">Nombre</Label><Input id="family-name" value={name} onChange={(event) => setName(event.target.value)} required /></div><div className="grid gap-2 sm:grid-cols-2"><label className="grid gap-2 text-sm font-medium">Zona horaria<Input value={timezone} onChange={(event) => setTimezone(event.target.value)} placeholder="America/Mexico_City" required /></label><label className="grid gap-2 text-sm font-medium">País (ISO)<Input value={countryCode} maxLength={2} onChange={(event) => setCountryCode(event.target.value)} required /></label></div><p className="text-muted-foreground text-xs">Cambiar la zona horaria afecta a los cortes diarios, pero nunca modifica horas históricas.</p><Button type="submit" className="w-fit" disabled={saving}>{saving ? 'Guardando…' : 'Guardar cambios'}</Button></form></CardContent></Card></TabsContent><TabsContent value="members" className="mt-5 space-y-5"><Card><CardHeader><CardTitle className="flex items-center gap-2 text-base"><MailPlus className="size-4" />Invitar cuidador</CardTitle><CardDescription>Las invitaciones pueden limitarse por niño cuando se acepten.</CardDescription></CardHeader><CardContent><form className="flex flex-col gap-3 sm:flex-row" onSubmit={(event) => void invite(event)}><Input type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="correo@ejemplo.com" required /><select value={inviteRole} onChange={(event) => setInviteRole(event.target.value as 'admin' | 'caregiver')} className="h-10 rounded-md border bg-background px-3 text-sm"><option value="caregiver">Cuidador</option><option value="admin">Administrador</option></select><Button type="submit">Invitar</Button></form></CardContent></Card>{loading ? <p className="text-muted-foreground text-sm">Cargando miembros…</p> : <div className="space-y-3">{members.map((member) => <Card key={member.id}><CardContent className="space-y-4 pt-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-medium">{member.displayName ?? member.email}</p><p className="text-muted-foreground text-sm">{member.displayName ? member.email : 'Invitación pendiente'}</p></div><div className="flex items-center gap-2"><Badge variant={member.status === 'active' ? 'secondary' : 'outline'}>{member.status === 'active' ? 'Activo' : 'Invitado'}</Badge>{member.role === 'owner' ? <Badge>Propietario</Badge> : <select aria-label={`Rol de ${member.email}`} value={member.role} onChange={(event) => void setRole(member, event.target.value as FamilyMember['role'])} className="h-8 rounded-md border bg-background px-2 text-xs"><option value="admin">Administrador</option><option value="caregiver">Cuidador</option></select>}<Button variant="ghost" size="icon-sm" aria-label={`Eliminar ${member.email}`} onClick={() => void remove(member)} disabled={member.role === 'owner'}><Trash2 className="size-4" /></Button></div></div>{member.role === 'caregiver' ? <div className="border-t pt-3"><p className="mb-2 flex items-center gap-2 text-sm font-medium"><ShieldCheck className="size-4" />Acceso por niño</p><div className="flex flex-wrap gap-x-4 gap-y-2">{children.map((child) => <label key={child.id} className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={member.childIds.includes(child.id)} onChange={(event) => void updatePermission(member, child, event.target.checked)} />{child.name}</label>)}</div></div> : null}</CardContent></Card>)}</div>}</TabsContent></Tabs></div>
+}

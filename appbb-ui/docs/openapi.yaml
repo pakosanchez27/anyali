@@ -1,0 +1,1191 @@
+openapi: 3.1.0
+info:
+  title: AppBB API
+  version: 0.1.0
+  description: |
+    Contrato inicial para el SaaS de cuidado infantil.
+    Las fechas son ISO 8601 en UTC; la zona horaria de la familia determina el día local.
+servers:
+  - url: /api/v1
+security:
+  - cookieAuth: []
+paths:
+  /auth/login:
+    post:
+      summary: Inicia una sesión de navegador mediante cookie segura
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '204': { description: Sesión iniciada }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+  /auth/register:
+    post:
+      summary: Registra una cuenta y crea una sesión de navegador
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Cuenta creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /auth/password/forgot:
+    post:
+      summary: Solicita un correo de recuperación sin revelar si existe la cuenta
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ForgotPasswordRequest' }
+      responses:
+        '204': { description: Solicitud aceptada }
+  /auth/password/reset:
+    post:
+      summary: Restablece una contraseña mediante token de un uso
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResetPasswordRequest' }
+      responses:
+        '204': { description: Contraseña restablecida }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /auth/email/verification-notification:
+    post:
+      summary: Reenvía la verificación del correo
+      responses:
+        '204': { description: Correo encolado }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+  /auth/logout:
+    post:
+      summary: Cierra la sesión actual
+      responses:
+        '204': { description: Sesión cerrada }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+  /auth/me:
+    get:
+      summary: Devuelve el usuario de la sesión actual
+      responses:
+        '200':
+          description: Usuario autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+  /auth/sessions:
+    get:
+      summary: Lista las sesiones activas del usuario
+      responses:
+        '200':
+          description: Sesiones activas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Session' }
+  /auth/sessions/{sessionId}:
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Uuid' }
+    delete:
+      summary: Revoca una sesión activa
+      responses:
+        '204': { description: Sesión revocada }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+  /families:
+    get:
+      summary: Lista las familias a las que pertenece el usuario
+      responses:
+        '200':
+          description: Familias
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Family' }
+    post:
+      summary: Crea una familia
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FamilyCreateRequest' }
+      responses:
+        '201':
+          description: Familia creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Family' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /families/{familyId}/children:
+    parameters:
+      - $ref: '#/components/parameters/FamilyId'
+    get:
+      summary: Lista los perfiles infantiles activos de una familia
+      responses:
+        '200':
+          description: Perfiles
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Child' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    post:
+      summary: Crea un perfil infantil
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChildCreateRequest' }
+      responses:
+        '201':
+          description: Perfil creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Child' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /families/{familyId}/children/{childId}:
+    parameters:
+      - $ref: '#/components/parameters/FamilyId'
+      - $ref: '#/components/parameters/ChildId'
+    patch:
+      summary: Edita perfil, módulos y preferencias de un niño
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChildUpdateRequest' }
+      responses:
+        '200':
+          description: Perfil actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Child' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      summary: Archiva un perfil; no elimina sus registros
+      responses:
+        '204': { description: Perfil archivado }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+  /families/{familyId}:
+    parameters:
+      - $ref: '#/components/parameters/FamilyId'
+    get:
+      summary: Obtiene la familia activa dentro del ámbito del usuario
+      responses:
+        '200':
+          description: Familia
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Family' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    patch:
+      summary: Edita nombre, zona horaria o país de una familia
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FamilyUpdateRequest' }
+      responses:
+        '200':
+          description: Familia actualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Family' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /families/{familyId}/members:
+    parameters:
+      - $ref: '#/components/parameters/FamilyId'
+    get:
+      summary: Lista miembros e invitaciones pendientes de una familia
+      responses:
+        '200':
+          description: Miembros
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/FamilyMember' }
+    post:
+      summary: Invita un cuidador por correo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvitationCreateRequest' }
+      responses:
+        '201':
+          description: Invitación creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FamilyMember' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /families/{familyId}/members/{memberId}:
+    parameters:
+      - $ref: '#/components/parameters/FamilyId'
+      - name: memberId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Uuid' }
+    patch:
+      summary: Cambia el rol de un miembro
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MemberUpdateRequest' }
+      responses:
+        '200':
+          description: Miembro actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FamilyMember' }
+    delete:
+      summary: Revoca invitación o elimina un miembro
+      responses:
+        '204': { description: Miembro eliminado }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+  /families/{familyId}/children/{childId}/permissions/{memberId}:
+    parameters:
+      - $ref: '#/components/parameters/FamilyId'
+      - $ref: '#/components/parameters/ChildId'
+      - name: memberId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Uuid' }
+    put:
+      summary: Define los permisos de un cuidador sobre un niño
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChildPermissionUpdateRequest' }
+      responses:
+        '200':
+          description: Permisos actualizados
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChildPermission' }
+  /children/{childId}/breastfeeding-sessions:
+    parameters:
+      - $ref: '#/components/parameters/ChildId'
+    get:
+      summary: Lista sesiones de lactancia por cursor
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Sesiones de lactancia
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BreastfeedingSessionPage'
+    post:
+      summary: Crea una sesión de lactancia idempotente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BreastfeedingSessionCreateRequest' }
+      responses:
+        '201':
+          description: Sesión creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BreastfeedingSession' }
+        '409': { $ref: '#/components/responses/ConflictError' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /children/{childId}/bottle-feedings:
+    parameters:
+      - $ref: '#/components/parameters/ChildId'
+    get:
+      summary: Lista biberones por cursor
+      responses:
+        '200':
+          description: Biberones
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BottleFeedingPage' }
+    post:
+      summary: Registra un biberón de fórmula o leche extraída
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BottleFeedingCreateRequest' }
+      responses:
+        '201':
+          description: Biberón creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BottleFeeding' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /children/{childId}/sleep-sessions:
+    parameters:
+      - $ref: '#/components/parameters/ChildId'
+    get:
+      summary: Lista sesiones de sueño por cursor
+      responses:
+        '200':
+          description: Sesiones de sueño
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SleepSessionPage' }
+    post:
+      summary: Registra una sesión de sueño idempotente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SleepSessionCreateRequest' }
+      responses:
+        '201':
+          description: Sesión creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SleepSession' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /children/{childId}/growth-measurements:
+    parameters:
+      - $ref: '#/components/parameters/ChildId'
+    get:
+      summary: Lista mediciones de crecimiento por cursor
+      responses:
+        '200':
+          description: Mediciones de crecimiento
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GrowthMeasurementPage' }
+    post:
+      summary: Registra una medición de crecimiento idempotente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GrowthMeasurementCreateRequest' }
+      responses:
+        '201':
+          description: Medición creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GrowthMeasurement' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /children/{childId}/diaper-changes:
+    parameters:
+      - $ref: '#/components/parameters/ChildId'
+    get:
+      summary: Lista cambios de pañal por cursor
+      responses:
+        '200':
+          description: Cambios de pañal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiaperChangePage' }
+    post:
+      summary: Registra un cambio de pañal idempotente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DiaperChangeCreateRequest' }
+      responses:
+        '201':
+          description: Cambio creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiaperChange' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /children/{childId}/complementary-feedings:
+    parameters:
+      - $ref: '#/components/parameters/ChildId'
+    get:
+      summary: Lista comidas complementarias
+      responses:
+        '200':
+          description: Comidas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplementaryFeedingPage' }
+    post:
+      summary: Registra una comida complementaria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ComplementaryFeedingCreateRequest' }
+      responses:
+        '201':
+          description: Comida creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplementaryFeeding' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /children/{childId}/health-entries:
+    parameters:
+      - $ref: '#/components/parameters/ChildId'
+    get:
+      summary: Lista observaciones de salud
+      responses:
+        '200':
+          description: Observaciones
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthEntryPage' }
+    post:
+      summary: Registra una observación de salud
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HealthEntryCreateRequest' }
+      responses:
+        '201':
+          description: Observación creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthEntry' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /children/{childId}/milk-lots:
+    parameters:
+      - $ref: '#/components/parameters/ChildId'
+    get:
+      summary: Lista lotes de leche extraída
+      responses:
+        '200':
+          description: Lotes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/MilkLot' }
+    post:
+      summary: Registra una extracción y crea un lote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MilkLotCreateRequest' }
+      responses:
+        '201':
+          description: Lote creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MilkLot' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /children/{childId}/milk-lots/{lotId}/discard:
+    parameters:
+      - $ref: '#/components/parameters/ChildId'
+      - name: lotId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Uuid' }
+    post:
+      summary: Descarta el remanente de un lote con motivo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MilkLotDiscardRequest' }
+      responses:
+        '200':
+          description: Lote descartado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MilkLot' }
+  /timeline:
+    get:
+      summary: Timeline unificado de una familia
+      parameters:
+        - $ref: '#/components/parameters/FamilyIdQuery'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Eventos ordenados de más reciente a más antiguo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimelinePage' }
+  /sync/push:
+    post:
+      summary: Sube operaciones locales idempotentes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SyncPushRequest' }
+      responses:
+        '200':
+          description: Operaciones procesadas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncPushResponse' }
+        '409': { $ref: '#/components/responses/ConflictError' }
+  /sync/pull:
+    get:
+      summary: Obtiene cambios posteriores a un cursor por familia
+      parameters:
+        - $ref: '#/components/parameters/FamilyIdQuery'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Cambios y cursor siguiente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncPullResponse' }
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: appbb_session
+  parameters:
+    FamilyId:
+      name: familyId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    ChildId:
+      name: childId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    FamilyIdQuery:
+      name: familyId
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema: { type: string, minLength: 1 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+  responses:
+    UnauthorizedError:
+      description: No hay sesión válida
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    NotFoundError:
+      description: Recurso no encontrado en el ámbito de la familia
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    ValidationError:
+      description: Datos no válidos
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ValidationError' }
+    ConflictError:
+      description: Conflicto de sincronización o versión
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ConflictError' }
+    RateLimitError:
+      description: Demasiados intentos
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+      description: UUIDv7 generado en cliente para operaciones offline.
+      examples: ['019ac8bf-6ced-7bda-a31f-62d35c369718']
+    Timestamp:
+      type: string
+      format: date-time
+      description: 'ISO 8601 UTC. Ejemplo: 2026-11-20T13:30:00.000Z.'
+    User:
+      type: object
+      required: [id, email, displayName, emailVerifiedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        email: { type: string, format: email }
+        displayName: { type: string, minLength: 1, maxLength: 120 }
+        emailVerifiedAt:
+          oneOf: [{ $ref: '#/components/schemas/Timestamp' }, { type: 'null' }]
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8, writeOnly: true }
+    RegisterRequest:
+      type: object
+      required: [displayName, email, password, passwordConfirmation]
+      properties:
+        displayName: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 12, writeOnly: true }
+        passwordConfirmation: { type: string, minLength: 12, writeOnly: true }
+    ForgotPasswordRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+    ResetPasswordRequest:
+      type: object
+      required: [token, email, password, passwordConfirmation]
+      properties:
+        token: { type: string, minLength: 1, writeOnly: true }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 12, writeOnly: true }
+        passwordConfirmation: { type: string, minLength: 12, writeOnly: true }
+    Session:
+      type: object
+      required: [id, deviceName, ipAddress, lastActiveAt, current]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        deviceName: { type: string }
+        ipAddress: { type: string }
+        lastActiveAt: { $ref: '#/components/schemas/Timestamp' }
+        current: { type: boolean }
+    Family:
+      type: object
+      required: [id, name, timezone, countryCode, role, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        timezone: { type: string, examples: ['America/Mexico_City'] }
+        countryCode: { type: string, pattern: '^[A-Z]{2}$', examples: ['MX'] }
+        role: { type: string, enum: [owner, admin, caregiver] }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    FamilyCreateRequest:
+      type: object
+      required: [id, name, timezone, countryCode]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        timezone: { type: string }
+        countryCode: { type: string, pattern: '^[A-Z]{2}$' }
+    FamilyUpdateRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        timezone: { type: string }
+        countryCode: { type: string, pattern: '^[A-Z]{2}$' }
+    FamilyRole:
+      type: string
+      enum: [owner, admin, caregiver]
+    FamilyMember:
+      type: object
+      required: [id, familyId, email, displayName, role, status, childIds, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        familyId: { $ref: '#/components/schemas/Uuid' }
+        email: { type: string, format: email }
+        displayName: { type: [string, 'null'] }
+        role: { $ref: '#/components/schemas/FamilyRole' }
+        status: { type: string, enum: [active, invited] }
+        childIds:
+          type: array
+          items: { $ref: '#/components/schemas/Uuid' }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+    InvitationCreateRequest:
+      type: object
+      required: [email, role]
+      properties:
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/FamilyRole' }
+        childIds:
+          type: array
+          items: { $ref: '#/components/schemas/Uuid' }
+    MemberUpdateRequest:
+      type: object
+      required: [role]
+      properties:
+        role: { $ref: '#/components/schemas/FamilyRole' }
+    ChildPermission:
+      type: object
+      required: [familyId, childId, memberId, canView, canCreate, canEdit]
+      properties:
+        familyId: { $ref: '#/components/schemas/Uuid' }
+        childId: { $ref: '#/components/schemas/Uuid' }
+        memberId: { $ref: '#/components/schemas/Uuid' }
+        canView: { type: boolean }
+        canCreate: { type: boolean }
+        canEdit: { type: boolean }
+    ChildPermissionUpdateRequest:
+      type: object
+      required: [canView, canCreate, canEdit]
+      properties:
+        canView: { type: boolean }
+        canCreate: { type: boolean }
+        canEdit: { type: boolean }
+    Child:
+      type: object
+      required: [id, familyId, name, birthDate, feedingMethods, activeModules, preferences, archivedAt, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        familyId: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        birthDate: { type: string, format: date }
+        sex: { type: [string, 'null'], enum: [female, male, intersex, undisclosed, null] }
+        feedingMethods:
+          type: array
+          items: { type: string, enum: [breastfeeding, formula, mixed, complementary] }
+        activeModules:
+          type: array
+          items: { type: string, enum: [breastfeeding, bottle, diaper, sleep, growth] }
+        preferences: { $ref: '#/components/schemas/ChildPreferences' }
+        archivedAt:
+          oneOf: [{ $ref: '#/components/schemas/Timestamp' }, { type: 'null' }]
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    ChildCreateRequest:
+      type: object
+      required: [id, name, birthDate]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        birthDate: { type: string, format: date }
+        sex: { type: [string, 'null'], enum: [female, male, intersex, undisclosed, null] }
+        feedingMethods:
+          type: array
+          items: { type: string, enum: [breastfeeding, formula, mixed, complementary] }
+        activeModules:
+          type: array
+          items: { type: string, enum: [breastfeeding, bottle, diaper, sleep, growth] }
+        preferences: { $ref: '#/components/schemas/ChildPreferences' }
+    ChildUpdateRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        birthDate: { type: string, format: date }
+        sex: { type: [string, 'null'], enum: [female, male, intersex, undisclosed, null] }
+        feedingMethods:
+          type: array
+          items: { type: string, enum: [breastfeeding, formula, mixed, complementary] }
+        activeModules:
+          type: array
+          items: { type: string, enum: [breastfeeding, bottle, diaper, sleep, growth] }
+        preferences: { $ref: '#/components/schemas/ChildPreferences' }
+    ChildPreferences:
+      type: object
+      required: [weightUnit, lengthUnit, timeFormat]
+      properties:
+        weightUnit: { type: string, enum: [kg, lb] }
+        lengthUnit: { type: string, enum: [cm, in] }
+        timeFormat: { type: string, enum: [h12, h24] }
+    BreastfeedingSegment:
+      type: object
+      required: [id, side, startedAt, endedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        side: { type: string, enum: [left, right] }
+        startedAt: { $ref: '#/components/schemas/Timestamp' }
+        endedAt: { $ref: '#/components/schemas/Timestamp' }
+    BreastfeedingSession:
+      type: object
+      required: [id, childId, startedAt, endedAt, segments, durationSeconds, syncState, createdAt, updatedAt, voidedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        childId: { $ref: '#/components/schemas/Uuid' }
+        startedAt: { $ref: '#/components/schemas/Timestamp' }
+        endedAt: { $ref: '#/components/schemas/Timestamp' }
+        segments:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/BreastfeedingSegment' }
+        durationSeconds: { type: integer, minimum: 1, readOnly: true }
+        note: { type: [string, 'null'], maxLength: 2000 }
+        syncState: { type: string, enum: [local, pending, synced, conflict] }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        voidedAt:
+          oneOf: [{ $ref: '#/components/schemas/Timestamp' }, { type: 'null' }]
+    BreastfeedingSessionCreateRequest:
+      type: object
+      required: [id, startedAt, endedAt, segments]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        startedAt: { $ref: '#/components/schemas/Timestamp' }
+        endedAt: { $ref: '#/components/schemas/Timestamp' }
+        segments:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/BreastfeedingSegment' }
+        note: { type: [string, 'null'], maxLength: 2000 }
+    BreastfeedingSessionPage:
+      type: object
+      required: [data, nextCursor]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BreastfeedingSession' }
+        nextCursor: { type: [string, 'null'] }
+    SleepSession:
+      type: object
+      required: [id, childId, startedAt, endedAt, durationSeconds, location, syncState, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        childId: { $ref: '#/components/schemas/Uuid' }
+        startedAt: { $ref: '#/components/schemas/Timestamp' }
+        endedAt: { $ref: '#/components/schemas/Timestamp' }
+        durationSeconds: { type: integer, minimum: 1, readOnly: true }
+        location: { type: string, enum: [crib, bed, stroller, arms, other] }
+        note: { type: [string, 'null'], maxLength: 2000 }
+        syncState: { type: string, enum: [local, pending, synced, conflict] }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    SleepSessionCreateRequest:
+      type: object
+      required: [id, startedAt, endedAt, location]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        startedAt: { $ref: '#/components/schemas/Timestamp' }
+        endedAt: { $ref: '#/components/schemas/Timestamp' }
+        location: { type: string, enum: [crib, bed, stroller, arms, other] }
+        note: { type: [string, 'null'], maxLength: 2000 }
+    SleepSessionPage:
+      type: object
+      required: [data, nextCursor]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/SleepSession' }
+        nextCursor: { type: [string, 'null'] }
+    GrowthMeasurement:
+      type: object
+      required: [id, childId, weightGrams, lengthMm, headCircumferenceMm, measuredAt, syncState, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        childId: { $ref: '#/components/schemas/Uuid' }
+        weightGrams: { type: integer, minimum: 1 }
+        lengthMm: { type: [integer, 'null'], minimum: 1 }
+        headCircumferenceMm: { type: [integer, 'null'], minimum: 1 }
+        measuredAt: { $ref: '#/components/schemas/Timestamp' }
+        note: { type: [string, 'null'], maxLength: 2000 }
+        syncState: { type: string, enum: [local, pending, synced, conflict] }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    GrowthMeasurementCreateRequest:
+      type: object
+      required: [id, weightGrams, measuredAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        weightGrams: { type: integer, minimum: 1 }
+        lengthMm: { type: [integer, 'null'], minimum: 1 }
+        headCircumferenceMm: { type: [integer, 'null'], minimum: 1 }
+        measuredAt: { $ref: '#/components/schemas/Timestamp' }
+        note: { type: [string, 'null'], maxLength: 2000 }
+    GrowthMeasurementPage:
+      type: object
+      required: [data, nextCursor]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/GrowthMeasurement' }
+        nextCursor: { type: [string, 'null'] }
+    DiaperChange:
+      type: object
+      required: [id, childId, type, occurredAt, syncState, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        childId: { $ref: '#/components/schemas/Uuid' }
+        type: { type: string, enum: [wet, soiled, mixed] }
+        stoolColor: { type: [string, 'null'], enum: [yellow, green, brown, black, red, white, other, null] }
+        stoolAppearanceColor: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        urineAppearanceColor: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        stoolConsistency: { type: [string, 'null'], enum: [liquid, soft, formed, hard, other, null] }
+        occurredAt: { $ref: '#/components/schemas/Timestamp' }
+        note: { type: [string, 'null'], maxLength: 2000 }
+        syncState: { type: string, enum: [local, pending, synced, conflict] }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    DiaperChangeCreateRequest:
+      type: object
+      required: [id, type, occurredAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        type: { type: string, enum: [wet, soiled, mixed] }
+        stoolColor: { type: [string, 'null'], enum: [yellow, green, brown, black, red, white, other, null] }
+        stoolAppearanceColor: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        urineAppearanceColor: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        stoolConsistency: { type: [string, 'null'], enum: [liquid, soft, formed, hard, other, null] }
+        occurredAt: { $ref: '#/components/schemas/Timestamp' }
+        note: { type: [string, 'null'], maxLength: 2000 }
+    DiaperChangePage:
+      type: object
+      required: [data, nextCursor]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/DiaperChange' }
+        nextCursor: { type: [string, 'null'] }
+    ComplementaryFeeding:
+      type: object
+      required: [id, childId, mealType, foodName, quantityKind, texture, acceptance, occurredAt, syncState, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        childId: { $ref: '#/components/schemas/Uuid' }
+        mealType: { type: string, enum: [meal, snack, drink] }
+        foodName: { type: string, minLength: 1, maxLength: 200 }
+        quantityKind: { type: string, enum: [measured, estimated] }
+        quantity: { type: [number, 'null'], minimum: 0 }
+        unit: { type: [string, 'null'], enum: [g, ml, portion, null] }
+        texture: { type: string, enum: [pureed, soft, pieces, liquid, other] }
+        acceptance: { type: string, enum: [liked, neutral, rejected] }
+        isNewFood: { type: boolean }
+        reaction: { type: [string, 'null'], maxLength: 500 }
+        occurredAt: { $ref: '#/components/schemas/Timestamp' }
+        note: { type: [string, 'null'], maxLength: 2000 }
+        syncState: { type: string, enum: [local, pending, synced, conflict] }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    ComplementaryFeedingCreateRequest:
+      type: object
+      required: [id, mealType, foodName, quantityKind, texture, acceptance, occurredAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        mealType: { type: string, enum: [meal, snack, drink] }
+        foodName: { type: string }
+        quantityKind: { type: string, enum: [measured, estimated] }
+        quantity: { type: [number, 'null'] }
+        unit: { type: [string, 'null'], enum: [g, ml, portion, null] }
+        texture: { type: string, enum: [pureed, soft, pieces, liquid, other] }
+        acceptance: { type: string, enum: [liked, neutral, rejected] }
+        isNewFood: { type: boolean }
+        reaction: { type: [string, 'null'] }
+        occurredAt: { $ref: '#/components/schemas/Timestamp' }
+        note: { type: [string, 'null'] }
+    ComplementaryFeedingPage:
+      type: object
+      required: [data, nextCursor]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/ComplementaryFeeding' } }
+        nextCursor: { type: [string, 'null'] }
+    HealthEntry:
+      type: object
+      required: [id, childId, episodeTitle, symptoms, occurredAt, syncState, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        childId: { $ref: '#/components/schemas/Uuid' }
+        episodeTitle: { type: string, minLength: 1, maxLength: 160 }
+        temperatureCelsius: { type: [number, 'null'], minimum: 30, maximum: 45 }
+        temperatureMethod: { type: [string, 'null'], enum: [axillary, rectal, ear, forehead, null] }
+        symptoms: { type: array, items: { type: string, enum: [cough, congestion, rash, vomiting, diarrhea, discomfort, other] } }
+        note: { type: [string, 'null'], maxLength: 2000 }
+        occurredAt: { $ref: '#/components/schemas/Timestamp' }
+        syncState: { type: string, enum: [local, pending, synced, conflict] }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    HealthEntryCreateRequest:
+      type: object
+      required: [id, episodeTitle, symptoms, occurredAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        episodeTitle: { type: string, minLength: 1, maxLength: 160 }
+        temperatureCelsius: { type: [number, 'null'], minimum: 30, maximum: 45 }
+        temperatureMethod: { type: [string, 'null'], enum: [axillary, rectal, ear, forehead, null] }
+        symptoms: { type: array, items: { type: string, enum: [cough, congestion, rash, vomiting, diarrhea, discomfort, other] } }
+        note: { type: [string, 'null'], maxLength: 2000 }
+        occurredAt: { $ref: '#/components/schemas/Timestamp' }
+    HealthEntryPage:
+      type: object
+      required: [data, nextCursor]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/HealthEntry' } }
+        nextCursor: { type: [string, 'null'] }
+    BottleFeeding:
+      type: object
+      required: [id, childId, type, offeredMl, consumedMl, occurredAt, syncState, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        childId: { $ref: '#/components/schemas/Uuid' }
+        type: { type: string, enum: [formula, expressed] }
+        offeredMl: { type: integer, minimum: 1 }
+        consumedMl: { type: integer, minimum: 0 }
+        milkLotId: { type: [string, 'null'], format: uuid }
+        occurredAt: { $ref: '#/components/schemas/Timestamp' }
+        note: { type: [string, 'null'], maxLength: 2000 }
+        syncState: { type: string, enum: [local, pending, synced, conflict] }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    BottleFeedingCreateRequest:
+      type: object
+      required: [id, type, offeredMl, consumedMl, occurredAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        type: { type: string, enum: [formula, expressed] }
+        offeredMl: { type: integer, minimum: 1 }
+        consumedMl: { type: integer, minimum: 0 }
+        milkLotId: { type: [string, 'null'], format: uuid }
+        occurredAt: { $ref: '#/components/schemas/Timestamp' }
+        note: { type: [string, 'null'] }
+    BottleFeedingPage:
+      type: object
+      required: [data, nextCursor]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BottleFeeding' }
+        nextCursor: { type: [string, 'null'] }
+    MilkLot:
+      type: object
+      required: [id, childId, volumeMl, remainingMl, extractedAt, storage, expiresAt, discardedAt, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        childId: { $ref: '#/components/schemas/Uuid' }
+        volumeMl: { type: integer, minimum: 1 }
+        remainingMl: { type: integer, minimum: 0 }
+        extractedAt: { $ref: '#/components/schemas/Timestamp' }
+        storage: { type: string, enum: [refrigerator, freezer] }
+        expiresAt: { $ref: '#/components/schemas/Timestamp' }
+        discardedAt: { oneOf: [{ $ref: '#/components/schemas/Timestamp' }, { type: 'null' }] }
+        discardReason: { type: [string, 'null'] }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    MilkLotCreateRequest:
+      type: object
+      required: [id, volumeMl, extractedAt, storage, expiresAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        volumeMl: { type: integer, minimum: 1 }
+        extractedAt: { $ref: '#/components/schemas/Timestamp' }
+        storage: { type: string, enum: [refrigerator, freezer] }
+        expiresAt: { $ref: '#/components/schemas/Timestamp' }
+    MilkLotDiscardRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    TimelineEvent:
+      type: object
+      required: [id, familyId, childId, type, occurredAt, payload, syncState]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        familyId: { $ref: '#/components/schemas/Uuid' }
+        childId: { $ref: '#/components/schemas/Uuid' }
+        type: { type: string, enum: [breastfeeding_session, bottle_feeding, diaper_change, complementary_feeding, health_entry, sleep_session, growth_measurement] }
+        occurredAt: { $ref: '#/components/schemas/Timestamp' }
+        payload: { type: object, additionalProperties: true }
+        syncState: { type: string, enum: [local, pending, synced, conflict] }
+    TimelinePage:
+      type: object
+      required: [data, nextCursor]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/TimelineEvent' }
+        nextCursor: { type: [string, 'null'] }
+    SyncOperation:
+      type: object
+      required: [operationId, familyId, entityType, entityId, action, occurredAt, payload]
+      properties:
+        operationId: { $ref: '#/components/schemas/Uuid' }
+        familyId: { $ref: '#/components/schemas/Uuid' }
+        entityType: { type: string, enum: [child, breastfeeding_session, bottle_feeding, diaper_change, complementary_feeding, health_entry, medication_treatment, medication_administration, vaccine_record, pediatric_appointment, development_milestone, activity_log, hygiene_record, toilet_attempt, milk_lot, sleep_session, growth_measurement] }
+        entityId: { $ref: '#/components/schemas/Uuid' }
+        action: { type: string, enum: [create, update, void] }
+        occurredAt: { $ref: '#/components/schemas/Timestamp' }
+        payload: { type: object, additionalProperties: true }
+    SyncPushRequest:
+      type: object
+      required: [operations]
+      properties:
+        operations:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/SyncOperation' }
+    SyncOperationResult:
+      type: object
+      required: [operationId, status]
+      properties:
+        operationId: { $ref: '#/components/schemas/Uuid' }
+        status: { type: string, enum: [accepted, already_processed, conflict, rejected] }
+        conflict:
+          oneOf: [{ $ref: '#/components/schemas/Conflict' }, { type: 'null' }]
+    SyncPushResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/SyncOperationResult' }
+    SyncPullResponse:
+      type: object
+      required: [changes, nextCursor]
+      properties:
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/SyncOperation' }
+        nextCursor: { type: string }
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, examples: [UNAUTHENTICATED] }
+        message: { type: string }
+        requestId: { type: [string, 'null'] }
+    ValidationError:
+      allOf:
+        - $ref: '#/components/schemas/ApiError'
+        - type: object
+          required: [fields]
+          properties:
+            fields:
+              type: object
+              additionalProperties:
+                type: array
+                items: { type: string }
+    Conflict:
+      type: object
+      required: [entityType, entityId, serverVersion]
+      properties:
+        entityType: { type: string }
+        entityId: { $ref: '#/components/schemas/Uuid' }
+        serverVersion: { type: object, additionalProperties: true }
+    ConflictError:
+      allOf:
+        - $ref: '#/components/schemas/ApiError'
+        - type: object
+          required: [conflict]
+          properties:
+            conflict: { $ref: '#/components/schemas/Conflict' }

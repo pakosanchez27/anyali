@@ -1,0 +1,16 @@
+services:
+  frontend:
+    build:
+      context: .
+      args:
+        VITE_API_BASE_URL: https://anyali-api.oraleweb.com/api/v1
+    restart: unless-stopped
+    networks:
+      npm_proxy:
+        aliases:
+          - anyali-ui
+
+networks:
+  npm_proxy:
+    external: true
+    name: npm_proxy

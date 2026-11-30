@@ -1,0 +1,207 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Nunito:wght@600;700;800&display=swap');
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Nunito', 'Inter', system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-module-feeding: var(--module-feeding);
+  --color-module-diaper: var(--module-diaper);
+  --color-module-sleep: var(--module-sleep);
+  --color-module-growth: var(--module-growth);
+  --color-module-health: var(--module-health);
+  --color-module-medication: var(--module-medication);
+  --color-module-vaccine: var(--module-vaccine);
+  --color-module-development: var(--module-development);
+  --color-module-activity: var(--module-activity);
+  --color-module-hygiene: var(--module-hygiene);
+  --color-module-meals: var(--module-meals);
+  --color-module-toilet: var(--module-toilet);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 1.1rem;
+
+  --background: #FAF8F5;
+  --foreground: #343247;
+  --card: #FFFFFF;
+  --card-foreground: #343247;
+  --popover: #FFFFFF;
+  --popover-foreground: #343247;
+  --primary: #7860A8;
+  --primary-hover: #695194;
+  --primary-light: #EDE5F8;
+  --primary-foreground: #FFFFFF;
+  --secondary: #8DBBA7;
+  --secondary-foreground: #343247;
+  --muted: #EDE5F8;
+  --muted-foreground: #6F697B;
+  --accent: #F3C4A9;
+  --accent-foreground: #343247;
+  --destructive: #B83F50;
+  --destructive-foreground: #FFFFFF;
+  --border: #E7E2EB;
+  --input: #E7E2EB;
+  --ring: #A18CD1;
+  --success: #387A57;
+  --warning: #946200;
+  --info: #386B9E;
+  --module-feeding: #F3C4A9;
+  --module-diaper: #F5D88B;
+  --module-sleep: #C5B5E8;
+  --module-growth: #A6CDB7;
+  --module-health: #EFB5BA;
+  --module-medication: #A9C9E8;
+  --module-vaccine: #A8DAD5;
+  --module-development: #CFDDB0;
+  --module-activity: #F5D4AE;
+  --module-hygiene: #B5DDEB;
+  --module-meals: #F1BBA6;
+  --module-toilet: #C3D6CF;
+
+  --chart-1: #7860A8;
+  --chart-2: #8DBBA7;
+  --chart-3: #F3C4A9;
+  --chart-4: #386B9E;
+  --chart-5: #387A57;
+
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #343247;
+  --sidebar-primary: #7860A8;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #EDE5F8;
+  --sidebar-accent-foreground: #343247;
+  --sidebar-border: #E7E2EB;
+  --sidebar-ring: #A18CD1;
+}
+
+.dark {
+  --background: #191822;
+  --foreground: #F2EFF7;
+  --card: #252330;
+  --card-foreground: #F2EFF7;
+  --popover: #302D3C;
+  --popover-foreground: #F2EFF7;
+  --primary: #B5A1E2;
+  --primary-hover: #A18CD1;
+  --primary-light: #302D3C;
+  --primary-foreground: #191822;
+  --secondary: #557866;
+  --secondary-foreground: #F2EFF7;
+  --muted: #302D3C;
+  --muted-foreground: #B8B2C5;
+  --accent: #684D43;
+  --accent-foreground: #F2EFF7;
+  --destructive: #E17A88;
+  --destructive-foreground: #191822;
+  --border: #403C4E;
+  --input: #403C4E;
+  --ring: #B5A1E2;
+
+  --chart-1: #B5A1E2;
+  --chart-2: #8DBBA7;
+  --chart-3: #F3C4A9;
+  --chart-4: #78A8D4;
+  --chart-5: #6FB18C;
+
+  --sidebar: #252330;
+  --sidebar-foreground: #F2EFF7;
+  --sidebar-primary: #B5A1E2;
+  --sidebar-primary-foreground: #191822;
+  --sidebar-accent: #302D3C;
+  --sidebar-accent-foreground: #F2EFF7;
+  --sidebar-border: #403C4E;
+  --sidebar-ring: #B5A1E2;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    text-rendering: optimizeLegibility;
+    background-image: none;
+  }
+
+  h1, h2, h3, [data-brand] { font-family: var(--font-display); }
+
+  /* Evita el zoom automático de iOS al enfocar inputs */
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+}
+
+.app-sidebar-scroll {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.app-sidebar-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes appbb-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes appbb-pulse {
+  50% { transform: scale(1.035); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main > * { animation: appbb-rise 360ms ease-out both; }
+  [data-slot='card'] { transition: border-color 180ms ease, box-shadow 180ms ease; box-shadow: 0 2px 8px rgb(52 50 71 / 5%); }
+  [data-slot='card']:hover { box-shadow: 0 5px 14px rgb(52 50 71 / 8%); }
+}
