@@ -5,6 +5,8 @@ import { toast } from 'sonner'
 
 import { api } from '@/api/client'
 import type { BreastfeedingSession, Child } from '@/api/schema'
+import { LoadingState } from '@/components/feedback-states'
+import { FormDialog } from '@/components/form-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -51,6 +53,7 @@ export function BreastfeedingPage() {
   const [retroEnd, setRetroEnd] = useState('')
   const [retroSide, setRetroSide] = useState<'left' | 'right'>('left')
   const [confirmFinish, setConfirmFinish] = useState(false)
+  const [loading, setLoading] = useState(true)
 
   const activeSession = useLiveQuery(async () => {
     if (!activeFamily || !childId) return undefined
@@ -70,6 +73,7 @@ export function BreastfeedingPage() {
     let cancelled = false
     async function loadChildren() {
       if (!activeFamily) return
+      setLoading(true)
       const { data } = await api.listChildren(activeFamily.id)
       if (!cancelled) {
         const available = data.filter((child) => !child.archivedAt && child.activeModules.includes('breastfeeding'))
@@ -84,9 +88,13 @@ export function BreastfeedingPage() {
   useEffect(() => {
     let cancelled = false
     async function loadHistory() {
-      if (!childId) return
+      if (!childId) { setLoading(false); return }
+      setLoading(true)
       const { data } = await api.listBreastfeedingSessions(childId)
-      if (!cancelled) setServerHistory(data)
+      if (!cancelled) {
+        setServerHistory(data)
+        setLoading(false)
+      }
     }
     void loadHistory()
     return () => { cancelled = true }
@@ -166,5 +174,95 @@ export function BreastfeedingPage() {
     void syncFamily(activeFamily.id)
   }
 
-  return <div className="mx-auto max-w-3xl space-y-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-muted-foreground text-sm">Registro diario</p><h1 className="text-3xl font-semibold tracking-tight">Lactancia</h1></div><label className="grid gap-1 text-sm font-medium">Niño<select value={childId} onChange={(event) => setChildId(event.target.value)} className="h-10 rounded-md border bg-background px-3">{children.map((child) => <option key={child.id} value={child.id}>{child.name}</option>)}</select></label></div>{!selectedChild ? <Card><CardContent className="p-6 text-sm text-muted-foreground">Activa el módulo de lactancia en el perfil de un niño para registrar tomas.</CardContent></Card> : <><Card><CardHeader><CardTitle className="flex items-center gap-2 text-base"><Clock3 className="size-4" />{activeSession ? `Toma activa · pecho ${currentSegment?.side === 'left' ? 'izquierdo' : 'derecho'}` : 'Iniciar una toma'}</CardTitle><CardDescription>{activeSession ? `Duración total: ${formatDuration(duration)}` : 'El cronómetro seguirá activo aunque recargues la página.'}</CardDescription></CardHeader><CardContent className="space-y-4">{activeSession ? <><div className="text-4xl font-semibold tabular-nums">{formatDuration(duration)}</div><div className="flex flex-wrap gap-2"><Button variant={currentSegment?.side === 'left' ? 'secondary' : 'outline'} onClick={() => void switchSide('left')}>Pecho izquierdo</Button><Button variant={currentSegment?.side === 'right' ? 'secondary' : 'outline'} onClick={() => void switchSide('right')}>Pecho derecho</Button><Button onClick={requestFinish}><Pause />Finalizar toma</Button>{confirmFinish ? <div className="w-full rounded-xl border bg-muted/40 p-3 text-sm"><p className="font-medium">{'\u00bfTom\u00f3 del otro pecho en esta toma?'}</p><p className="text-muted-foreground mt-1 text-xs">Ambos pechos se guardan como una sola toma.</p><div className="mt-3 flex flex-wrap gap-2"><Button type="button" size="sm" onClick={() => void switchSide(otherSide)}>Continuar con pecho {otherSide === 'left' ? 'izquierdo' : 'derecho'}</Button><Button type="button" size="sm" variant="outline" onClick={() => void finish()}>{'Solo tom\u00f3 de este pecho'}</Button></div></div> : null}</div><p className="text-muted-foreground text-xs">Cambiar de pecho cierra el segmento anterior y abre uno nuevo; no duplica minutos.</p></> : <div className="flex flex-wrap gap-2"><Button onClick={() => void start('left')}><Play />Empezar izquierdo</Button><Button variant="outline" onClick={() => void start('right')}><Play />Empezar derecho</Button><Button variant="ghost" onClick={() => setRetroactive((value) => !value)}><History />Registro retroactivo</Button></div>}{retroactive && !activeSession ? <div className="grid gap-3 border-t pt-4 sm:grid-cols-3"><label className="grid gap-1 text-sm">Inicio<Input type="datetime-local" value={retroStart} onChange={(event) => setRetroStart(event.target.value)} /></label><label className="grid gap-1 text-sm">Fin<Input type="datetime-local" value={retroEnd} onChange={(event) => setRetroEnd(event.target.value)} /></label><label className="grid gap-1 text-sm">Pecho<select value={retroSide} onChange={(event) => setRetroSide(event.target.value as 'left' | 'right')} className="h-10 rounded-md border bg-background px-2"><option value="left">Izquierdo</option><option value="right">Derecho</option></select></label><Button className="sm:col-span-3 sm:w-fit" onClick={() => void addRetroactive()}><RotateCcw />Guardar registro</Button></div> : null}</CardContent></Card><section><h2 className="mb-3 text-base font-semibold">Historial reciente</h2><div className="space-y-2">{history.map((session) => <Card key={session.id}><CardContent className="flex items-center justify-between gap-3 py-3"><div><p className="font-medium">{formatDateTime(session.startedAt)}</p><p className="text-muted-foreground text-sm">{session.sides}</p><p className="text-muted-foreground text-sm">{formatDuration(session.durationSeconds)}</p></div><Badge variant={session.syncState === 'synced' ? 'secondary' : 'outline'}>{session.syncState === 'synced' ? 'Sincronizado' : 'Pendiente'}</Badge></CardContent></Card>)}{history.length === 0 ? <p className="text-muted-foreground text-sm">Todavía no hay tomas registradas.</p> : null}</div></section></>}</div>
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-muted-foreground text-sm">Registro diario</p>
+          <h1 className="text-3xl font-semibold tracking-tight">Lactancia</h1>
+        </div>
+        <label className="grid gap-1 text-sm font-medium">
+          Niño
+          <select value={childId} onChange={(event) => setChildId(event.target.value)} className="h-10 rounded-md border bg-background px-3">
+            {children.map((child) => <option key={child.id} value={child.id}>{child.name}</option>)}
+          </select>
+        </label>
+      </div>
+
+      {loading ? <LoadingState label="Cargando tomas de lactancia…" /> : !selectedChild ? (
+        <Card><CardContent className="text-muted-foreground p-6 text-sm">Activa el módulo de lactancia en el perfil de un niño para registrar tomas.</CardContent></Card>
+      ) : (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base"><Clock3 className="size-4" />{activeSession ? `Toma activa · pecho ${currentSegment?.side === 'left' ? 'izquierdo' : 'derecho'}` : 'Iniciar una toma'}</CardTitle>
+              <CardDescription>{activeSession ? `Duración total: ${formatDuration(duration)}` : 'El cronómetro seguirá activo aunque recargues la página.'}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {activeSession ? (
+                <>
+                  <div className="text-4xl font-semibold tabular-nums">{formatDuration(duration)}</div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant={currentSegment?.side === 'left' ? 'secondary' : 'outline'} onClick={() => void switchSide('left')}>Pecho izquierdo</Button>
+                    <Button variant={currentSegment?.side === 'right' ? 'secondary' : 'outline'} onClick={() => void switchSide('right')}>Pecho derecho</Button>
+                    <Button onClick={requestFinish}><Pause />Finalizar toma</Button>
+                    {confirmFinish ? (
+                      <div className="w-full rounded-xl border bg-muted/40 p-3 text-sm">
+                        <p className="font-medium">{'\u00bfTom\u00f3 del otro pecho en esta toma?'}</p>
+                        <p className="text-muted-foreground mt-1 text-xs">Ambos pechos se guardan como una sola toma.</p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <Button type="button" size="sm" onClick={() => void switchSide(otherSide)}>Continuar con pecho {otherSide === 'left' ? 'izquierdo' : 'derecho'}</Button>
+                          <Button type="button" size="sm" variant="outline" onClick={() => void finish()}>{'Solo tom\u00f3 de este pecho'}</Button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                  <p className="text-muted-foreground text-xs">Cambiar de pecho cierra el segmento anterior y abre uno nuevo; no duplica minutos.</p>
+                </>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => void start('left')}><Play />Empezar izquierdo</Button>
+                  <Button variant="outline" onClick={() => void start('right')}><Play />Empezar derecho</Button>
+                  <Button variant="ghost" onClick={() => setRetroactive(true)}><History />Registro retroactivo</Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <FormDialog open={retroactive} onOpenChange={setRetroactive} title="Registro retroactivo" description="Agrega una toma que ya ocurrió.">
+            <div className="grid gap-3">
+              <label className="grid gap-1 text-sm">Inicio<Input type="datetime-local" value={retroStart} onChange={(event) => setRetroStart(event.target.value)} /></label>
+              <label className="grid gap-1 text-sm">Fin<Input type="datetime-local" value={retroEnd} onChange={(event) => setRetroEnd(event.target.value)} /></label>
+              <label className="grid gap-1 text-sm">Pecho
+                <select value={retroSide} onChange={(event) => setRetroSide(event.target.value as 'left' | 'right')} className="h-10 rounded-md border bg-background px-2">
+                  <option value="left">Izquierdo</option>
+                  <option value="right">Derecho</option>
+                </select>
+              </label>
+              <Button onClick={() => void addRetroactive()}><RotateCcw />Guardar registro</Button>
+            </div>
+          </FormDialog>
+
+          <section>
+            <h2 className="mb-3 text-base font-semibold">Historial reciente</h2>
+            <div className="space-y-2">
+              {history.map((session) => (
+                <Card key={session.id}>
+                  <CardContent className="flex items-center justify-between gap-3 py-3">
+                    <div>
+                      <p className="font-medium">{formatDateTime(session.startedAt)}</p>
+                      <p className="text-muted-foreground text-sm">{session.sides}</p>
+                      <p className="text-muted-foreground text-sm">{formatDuration(session.durationSeconds)}</p>
+                    </div>
+                    <Badge variant={session.syncState === 'synced' ? 'secondary' : session.syncState === 'conflict' ? 'destructive' : 'outline'}>{session.syncState === 'synced' ? 'Sincronizado' : session.syncState === 'conflict' ? 'Conflicto' : 'Pendiente'}</Badge>
+                  </CardContent>
+                </Card>
+              ))}
+              {history.length === 0 ? <p className="text-muted-foreground text-sm">Todavía no hay tomas registradas.</p> : null}
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  )
 }

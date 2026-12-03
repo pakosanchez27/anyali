@@ -7,6 +7,7 @@ import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 import { AuthProvider } from '@/auth/auth-provider'
 import { FamilyProvider } from '@/family/family-provider'
+import { UpdatePrompt } from '@/pwa/update-prompt'
 
 async function bootstrap() {
   // Los mocks no forman parte del bundle de producción ni hacen llamadas reales.
@@ -14,13 +15,12 @@ async function bootstrap() {
     const { enableMocks } = await import('@/mocks/enable')
     await enableMocks()
   }
-  if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('/service-worker.js')
-
   createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <AuthProvider><BrowserRouter><FamilyProvider><App /></FamilyProvider></BrowserRouter></AuthProvider>
       <Toaster richColors closeButton position="top-center" duration={2000} />
+      <UpdatePrompt />
     </ThemeProvider>
   </StrictMode>,
   )

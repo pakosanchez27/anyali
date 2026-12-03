@@ -2,10 +2,10 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 
 import { useAuth } from '@/auth/auth-provider'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
 
 function RouteLoading() {
-  return <div className="mx-auto mt-20 max-w-lg space-y-3"><Skeleton className="h-8 w-2/5" /><Skeleton className="h-4 w-full" /><Skeleton className="h-10 w-full" /></div>
+  return <div className="mx-auto mt-20 flex max-w-lg flex-col items-center gap-3"><Spinner className="text-primary size-6" /><p className="text-muted-foreground text-sm">Cargando…</p></div>
 }
 
 export function RequireAuth({ children }: { children: ReactNode }) {

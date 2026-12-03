@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 
 import { ApiClientError, api } from '@/api/client'
 import { useAuth } from '@/auth/auth-provider'
+import { LoadingState } from '@/components/feedback-states'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -106,9 +107,7 @@ export function ResetPasswordPage() {
 }
 
 export function VerifyEmailPage() {
-  const [sending, setSending] = useState(false)
-  const resend = async () => { setSending(true); await api.resendVerification(); setSending(false); toast.success('Correo enviado', { description: 'Revisa tu bandeja de entrada y spam.' }) }
-  return <AuthCard title="Verifica tu correo" description="Antes de invitar a otros cuidadores, confirma que este correo es tuyo."><div className="grid gap-5 text-center"><ShieldCheck className="text-primary mx-auto size-12" /><p className="text-muted-foreground text-sm">Enviamos un enlace de verificación. También puedes solicitar otro correo si no lo encuentras.</p><Button onClick={() => void resend()} disabled={sending}>{sending ? 'Enviando…' : 'Reenviar correo'}</Button><Button asChild variant="outline"><Link to="/app/onboarding">Continuar con la configuración</Link></Button></div></AuthCard>
+  return <AuthCard title="Verificación de correo" description="La verificación por correo está desactivada temporalmente."><div className="grid gap-5 text-center"><ShieldCheck className="text-primary mx-auto size-12" /><p className="text-muted-foreground text-sm">Puedes continuar usando la app y registrar los cuidados con normalidad.</p><Button asChild><Link to="/app">Continuar</Link></Button></div></AuthCard>
 }
 
 export function SessionsPage() {
@@ -119,5 +118,5 @@ export function SessionsPage() {
     void load()
   }, [])
   const revoke = async (id: string) => { await api.revokeSession(id); setSessions((current) => current.filter((session) => session.id !== id)); toast.success('Sesión cerrada') }
-  return <div className="mx-auto max-w-2xl space-y-6"><div><p className="text-muted-foreground text-sm">Seguridad</p><h1 className="text-3xl font-semibold tracking-tight">Sesiones activas</h1></div><Card><CardContent className="divide-y p-0">{!loaded ? <p className="text-muted-foreground p-4 text-sm">Cargando sesiones…</p> : sessions.map((session) => <div key={session.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-medium">{session.deviceName} {session.current ? <span className="text-primary text-xs">· Este dispositivo</span> : null}</p><p className="text-muted-foreground text-sm">{session.ipAddress} · Activa {formatDateTime(session.lastActiveAt)}</p></div>{session.current ? null : <Button variant="outline" size="sm" onClick={() => void revoke(session.id)}>Cerrar sesión</Button>}</div>)}</CardContent></Card></div>
+  return <div className="mx-auto max-w-2xl space-y-6"><div><p className="text-muted-foreground text-sm">Seguridad</p><h1 className="text-3xl font-semibold tracking-tight">Sesiones activas</h1></div><Card><CardContent className="divide-y p-0">{!loaded ? <LoadingState label="Cargando sesiones…" /> : sessions.map((session) => <div key={session.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-medium">{session.deviceName} {session.current ? <span className="text-primary text-xs">· Este dispositivo</span> : null}</p><p className="text-muted-foreground text-sm">{session.ipAddress} · Activa {formatDateTime(session.lastActiveAt)}</p></div>{session.current ? null : <Button variant="outline" size="sm" onClick={() => void revoke(session.id)}>Cerrar sesión</Button>}</div>)}</CardContent></Card></div>
 }

@@ -103,7 +103,8 @@ export async function syncFamily(familyId: string) {
           if (result.status === 'accepted' || result.status === 'already_processed') {
             await db.outbox.delete(operation.operationId)
             await db.records.update(operation.entityId, { syncState: 'synced', serverUpdatedAt: now() })
-          } else if (result.status === 'conflict') {
+          } else if (result.status === 'conflict' || result.status === 'rejected') {
+            // Un rechazo definitivo no debe reintentarse para siempre: se retira de la cola y se marca para revisión.
             await db.outbox.delete(operation.operationId)
             await db.records.update(operation.entityId, { syncState: 'conflict' })
             await db.conflicts.put({
@@ -112,7 +113,9 @@ export async function syncFamily(familyId: string) {
               entityId: operation.entityId,
               entityType: operation.entityType,
               localPayload: operation.payload,
-              serverVersion: ((result.conflict as { serverVersion?: Record<string, unknown> } | undefined)?.serverVersion ?? {}) as Record<string, unknown>,
+              serverVersion: result.status === 'conflict'
+                ? ((result.conflict as { serverVersion?: Record<string, unknown> } | undefined)?.serverVersion ?? {}) as Record<string, unknown>
+                : {},
               detectedAt: now(),
             })
           } else {

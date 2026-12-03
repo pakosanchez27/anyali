@@ -1,9 +1,13 @@
 {
+  "id": "/",
   "name": "Anyalí · Cuidado en equipo",
   "short_name": "Anyalí",
   "description": "Registro familiar de cuidado infantil.",
+  "lang": "es",
+  "scope": "/",
   "start_url": "/app",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#fcf8ff",
   "theme_color": "#fcf8ff",
   "icons": [

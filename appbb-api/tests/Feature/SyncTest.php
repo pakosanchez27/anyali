@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\SyncStatus;
 use App\Models\CareRecord;
 use App\Models\Child;
+use App\Models\ChildPermission;
 use App\Models\Family;
 use App\Models\FamilyMember;
 use App\Models\User;
@@ -209,6 +210,49 @@ class SyncTest extends TestCase
             ->assertJsonPath('results.0.status', 'rejected');
 
         $this->assertDatabaseCount('children', 0);
+    }
+
+    public function test_a_caregiver_with_write_permission_can_push_care_records(): void
+    {
+        $family = Family::factory()->create();
+        $child = Child::factory()->for($family)->create();
+        $caregiver = User::factory()->create();
+        $member = FamilyMember::factory()->caregiver()->for($family)->for($caregiver)->create();
+        ChildPermission::query()->create([
+            'child_id' => $child->getKey(),
+            'family_member_id' => $member->getKey(),
+            'can_view' => true,
+            'can_create' => true,
+            'can_edit' => true,
+        ]);
+
+        $operation = [
+            'operationId' => (string) Str::uuid7(),
+            'familyId' => $family->public_id,
+            'entityType' => 'bottle_feeding',
+            'entityId' => (string) Str::uuid7(),
+            'action' => 'create',
+            'occurredAt' => now()->toISOString(),
+            'payload' => [
+                'childId' => $child->public_id,
+                'type' => 'formula',
+                'offeredMl' => 120,
+                'consumedMl' => 90,
+                'milkLotId' => null,
+                'occurredAt' => now()->toISOString(),
+            ],
+        ];
+
+        $this->actingAsMember($caregiver)
+            ->postJson('/api/v1/sync/push', ['operations' => [$operation]])
+            ->assertOk()
+            ->assertJsonPath('results.0.status', 'accepted');
+
+        $this->assertDatabaseHas('care_records', [
+            'public_id' => $operation['entityId'],
+            'type' => 'bottle_feeding',
+            'child_id' => $child->getKey(),
+        ]);
     }
 
     public function test_operations_for_a_foreign_family_are_not_found(): void

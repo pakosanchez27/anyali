@@ -1,6 +1,10 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
+import { api } from '@/api/client'
+import type { Child } from '@/api/schema'
+import { LoadingState } from '@/components/feedback-states'
+import { useFamily } from '@/family/family-provider'
 import { ActivitiesPage } from '@/pages/activities-page'
 import { BottleFeedingsPage } from '@/pages/bottle-feedings-page'
 import { BreastfeedingPage } from '@/pages/breastfeeding-page'
@@ -40,7 +44,37 @@ function GroupedPage({ title, description, sections }: { title: string; descript
   </div>
 }
 
-export function FeedingHubPage() { return <GroupedPage title="Alimentación" description="Registra cada toma según su tipo." sections={[{ value: 'lactancia', label: 'Lactancia', content: <BreastfeedingPage /> }, { value: 'biberones', label: 'Biberón', content: <BottleFeedingsPage /> }, { value: 'comidas', label: 'Comidas', content: <ComplementaryFeedingsPage /> }]} /> }
+const feedingSections: (Section & { method: 'breastfeeding' | 'formula' | 'complementary' })[] = [
+  { value: 'lactancia', label: 'Lactancia', method: 'breastfeeding', content: <BreastfeedingPage /> },
+  { value: 'biberones', label: 'Biberón', method: 'formula', content: <BottleFeedingsPage /> },
+  { value: 'comidas', label: 'Comidas', method: 'complementary', content: <ComplementaryFeedingsPage /> },
+]
+
+export function FeedingHubPage() {
+  const { activeFamily } = useFamily()
+  const [children, setChildren] = useState<Child[] | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      if (!activeFamily) { setChildren([]); return }
+      setChildren(null)
+      const { data } = await api.listChildren(activeFamily.id)
+      if (!cancelled) setChildren(data.filter((child) => !child.archivedAt))
+    }
+    void load()
+    return () => { cancelled = true }
+  }, [activeFamily])
+
+  if (!activeFamily) return <p className="text-muted-foreground">Selecciona una familia primero.</p>
+  if (children === null) return <div className="mx-auto max-w-5xl space-y-5"><div><p className="text-muted-foreground text-sm">Anyalí</p><h1 className="text-3xl font-semibold tracking-tight">Alimentación</h1></div><LoadingState label="Cargando métodos de alimentación…" /></div>
+
+  const methods = new Set(children.flatMap((child) => child.feedingMethods))
+  const selected = feedingSections.filter((section) => section.method === 'breastfeeding' ? methods.has('breastfeeding') || methods.has('mixed') : section.method === 'formula' ? methods.has('formula') || methods.has('mixed') : methods.has('complementary'))
+  const sections = (selected.length ? selected : feedingSections).map(({ value, label, content }) => ({ value, label, content }))
+
+  return <GroupedPage title="Alimentación" description="Registra cada toma según su tipo." sections={sections} />
+}
 export function RoutinesHubPage() { return <GroupedPage title="Rutinas" description="Sueño, pañales e higiene cotidiana." sections={[{ value: 'sueno', label: 'Sueño', content: <SleepPage /> }, { value: 'panales', label: 'Pañales', content: <DiaperPage /> }, { value: 'higiene', label: 'Higiene', content: <HygienePage /> }]} /> }
 export function HealthHubPage() { return <GroupedPage title="Salud" description="Observaciones, tratamientos y citas pediátricas." sections={[{ value: 'observaciones', label: 'Observaciones', content: <HealthPage /> }, { value: 'medicamentos', label: 'Medicamentos', content: <MedicationsPage /> }, { value: 'vacunas', label: 'Vacunas y citas', content: <VaccinesPage /> }]} /> }
 export function DevelopmentHubPage() { return <GroupedPage title="Desarrollo" description="Acompaña su evolución sin comparaciones." sections={[{ value: 'crecimiento', label: 'Crecimiento', content: <GrowthPage /> }, { value: 'hitos', label: 'Hitos', content: <DevelopmentPage /> }, { value: 'actividades', label: 'Actividades', content: <ActivitiesPage /> }]} /> }

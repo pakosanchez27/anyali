@@ -5,6 +5,7 @@ import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-route
 import { useAuth } from '@/auth/auth-provider'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { Spinner } from '@/components/ui/spinner'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { useFamily } from '@/family/family-provider'
 import { cn } from '@/lib/utils'
@@ -52,7 +53,7 @@ export function AppLayout() {
   const canManageFamily = activeFamily?.role !== 'caregiver'
   const visibleOrganization = canManageFamily ? organization : organization.filter((item) => item.to === '/app/resumen')
   const current = [...main, ...visibleOrganization].find((item) => item.to === location.pathname)?.label ?? (location.pathname === '/app/resumen' ? 'Resumen' : 'Anyalí')
-  if (loading) return <div className="flex min-h-dvh items-center justify-center p-6"><p className="text-muted-foreground text-sm">Preparando tu espacio familiar…</p></div>
+  if (loading) return <div className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6"><Spinner className="text-primary size-6" /><p className="text-muted-foreground text-sm">Preparando tu espacio familiar…</p></div>
   if (!activeFamily && location.pathname !== '/app/onboarding') return <Navigate to="/app/onboarding" replace />
   if (activeFamily && location.pathname === '/app/onboarding') return <Navigate to="/app" replace />
   if (!canManageFamily && location.pathname.startsWith('/app/organizacion')) return <Navigate to="/app" replace />

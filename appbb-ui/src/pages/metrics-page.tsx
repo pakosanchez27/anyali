@@ -4,6 +4,7 @@ import { BarChart3, Info } from 'lucide-react'
 
 import { api } from '@/api/client'
 import type { Child, TimelineEvent } from '@/api/schema'
+import { LoadingState } from '@/components/feedback-states'
 import { MetricsBarChart } from '@/components/metrics-bar-chart'
 import { MetricsStackedBarChart } from '@/components/metrics-stacked-bar-chart'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -58,17 +59,22 @@ export function MetricsPage() {
   const [diaperPeriod, setDiaperPeriod] = useState<'day' | 'week' | 'month'>('day')
   const [growthPeriod, setGrowthPeriod] = useState<'day' | 'week' | 'month'>('week')
   const [serverEvents, setServerEvents] = useState<TimelineEvent[]>([])
+  const [loading, setLoading] = useState(true)
   const localRecords = useLiveQuery(async () => !activeFamily ? [] : db.records.where('familyId').equals(activeFamily.id).filter((record) => !record.deletedAt).toArray(), [activeFamily?.id], [])
 
   useEffect(() => {
     let cancelled = false
-    if (!activeFamily) return
+    async function load() {
+      if (!activeFamily) { setLoading(false); return }
 
-    void Promise.all([api.listChildren(activeFamily.id), api.listTimeline(activeFamily.id)]).then(([childrenResponse, timelineResponse]) => {
+      setLoading(true)
+      const [childrenResponse, timelineResponse] = await Promise.all([api.listChildren(activeFamily.id), api.listTimeline(activeFamily.id)])
       if (cancelled) return
       setChildren(childrenResponse.data.filter((child) => !child.archivedAt))
       setServerEvents(timelineResponse.data)
-    })
+      setLoading(false)
+    }
+    void load()
 
     return () => { cancelled = true }
   }, [activeFamily])
@@ -132,6 +138,7 @@ export function MetricsPage() {
   const growthStatistics = <Card className="md:col-span-2"><CardHeader><div className="flex flex-wrap items-start justify-between gap-3"><div><CardTitle className="text-base">Crecimiento</CardTitle><CardDescription>Cambio respecto a la medición anterior del periodo.</CardDescription></div><label className="grid gap-1 text-sm font-medium">Agrupar por<select value={growthPeriod} onChange={(event) => setGrowthPeriod(event.target.value as 'day' | 'week' | 'month')} className="h-9 rounded-lg border bg-background px-2 text-sm"><option value="day">Día</option><option value="week">Semana</option><option value="month">Mes</option></select></label></div></CardHeader><CardContent className="grid gap-6 lg:grid-cols-2"><MetricsBarChart title="Cambio de peso" unit="gramos" points={growthPoints('weightGrams', 1)} valueFormatter={(value) => `${Math.round(value)} g`} /><MetricsBarChart title="Cambio de estatura" unit="centímetros" points={growthPoints('lengthMm', 10)} valueFormatter={(value) => `${value.toFixed(1)} cm`} /></CardContent></Card>
 
   if (!activeFamily) return <p className="text-muted-foreground">Selecciona una familia primero.</p>
+  if (loading) return <div className="mx-auto max-w-4xl space-y-6"><div><p className="text-muted-foreground text-sm">Últimos siete días</p><h1 className="text-3xl font-semibold tracking-tight">Métricas y gráficas</h1></div><LoadingState label="Cargando estadísticas…" /></div>
 
   return <div className="mx-auto max-w-4xl space-y-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-muted-foreground text-sm">Últimos siete días</p><h1 className="text-3xl font-semibold tracking-tight">Métricas y gráficas</h1></div><label className="grid gap-1 text-sm font-medium">Niño<select value={childId} onChange={(event) => setChildId(event.target.value)} className="h-10 rounded-xl border bg-background px-3"><option value="all">Todos los niños</option>{children.map((child) => <option key={child.id} value={child.id}>{child.name}</option>)}</select></label></div><Card className="border-primary/20 bg-primary/5"><CardContent className="flex gap-3 p-4 text-sm"><Info className="text-primary mt-0.5 size-4 shrink-0" /><p>Un día sin registros se muestra como <strong>sin datos</strong>; no se interpreta como cero ni como una recomendación de cuidado.</p></CardContent></Card><div className="grid gap-4 md:grid-cols-2"><Card className="md:col-span-2"><CardHeader><CardTitle className="flex items-center gap-2 text-base"><BarChart3 className="size-4" />Alimentaciones</CardTitle><CardDescription>Cada barra muestra el total diario dividido por tipo de alimentación.</CardDescription></CardHeader><CardContent><MetricsStackedBarChart title="Tomas y comidas por día" series={[{ label: 'Lactancia materna', colorClass: 'bg-rose-500', points: points(['breastfeeding_session']) }, { label: 'Biberones', colorClass: 'bg-sky-500', points: points(['bottle_feeding']) }, { label: 'Comidas complementarias', colorClass: 'bg-amber-500', points: points(['complementary_feeding']) }]} /></CardContent></Card>{diaperStatistics}{sleepStatistics}{growthStatistics}</div></div>
 }

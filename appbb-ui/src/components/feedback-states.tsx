@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AlertCircle, Inbox } from 'lucide-react'
+import { AlertCircle, Inbox, Loader2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 
@@ -37,4 +37,13 @@ export function ErrorState({ title, description, action }: FeedbackStateProps) {
 
 export function RetryButton({ onClick }: { onClick: () => void }) {
   return <Button onClick={onClick}>Reintentar</Button>
+}
+
+export function LoadingState({ label = 'Cargando…' }: { label?: string }) {
+  return (
+    <div role="status" aria-live="polite" className="text-muted-foreground flex min-h-40 flex-col items-center justify-center gap-3 py-10 text-center text-sm">
+      <Loader2 className="text-primary size-6 animate-spin" aria-hidden="true" />
+      <p>{label}</p>
+    </div>
+  )
 }

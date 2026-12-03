@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 
 import { api } from '@/api/client'
 import type { Child } from '@/api/schema'
+import { LoadingState } from '@/components/feedback-states'
 import { Card, CardContent } from '@/components/ui/card'
 import { useFamily } from '@/family/family-provider'
 import { formatDateTime } from '@/lib/dates'
@@ -54,6 +55,7 @@ export function HomePage() {
   const [children, setChildren] = useState<Child[]>([])
   const [childId, setChildId] = useState('')
   const [events, setEvents] = useState<ActivityEvent[]>([])
+  const [loading, setLoading] = useState(true)
   const localRecords = useLiveQuery(async () => !family || !childId ? [] : db.records.where('[familyId+childId]').equals([family.id, childId]).filter((record) => !record.deletedAt).toArray(), [family?.id, childId], [])
 
   useEffect(() => {
@@ -65,6 +67,7 @@ export function HomePage() {
       const available = data.filter((child) => !child.archivedAt)
       setChildren(available)
       setChildId((value) => available.some((child) => child.id === value) ? value : available[0]?.id ?? '')
+      if (available.length === 0) setLoading(false)
     })
 
     return () => { cancelled = true }
@@ -72,16 +75,18 @@ export function HomePage() {
 
   useEffect(() => {
     let cancelled = false
-    if (!childId) return
+    async function loadEvents() {
+      if (!childId) { setLoading(false); return }
 
-    void Promise.all([
-      api.listBreastfeedingSessions(childId),
-      api.listBottleFeedings(childId),
-      api.listComplementaryFeedings(childId),
-      api.listDiaperChanges(childId),
-      api.listSleepSessions(childId),
-      api.listGrowthMeasurements(childId),
-    ]).then(([breast, bottles, foods, diapers, sleep, growth]) => {
+      setLoading(true)
+      const [breast, bottles, foods, diapers, sleep, growth] = await Promise.all([
+        api.listBreastfeedingSessions(childId),
+        api.listBottleFeedings(childId),
+        api.listComplementaryFeedings(childId),
+        api.listDiaperChanges(childId),
+        api.listSleepSessions(childId),
+        api.listGrowthMeasurements(childId),
+      ])
       if (cancelled) return
       setEvents([
         ...breast.data.map((item) => ({ id: item.id, type: 'feeding', occurredAt: item.startedAt, detail: breastfeedingDetail(item.segments, item.durationSeconds) })),
@@ -91,15 +96,23 @@ export function HomePage() {
         ...sleep.data.map((item) => ({ id: item.id, type: 'sleep', occurredAt: item.startedAt, detail: `Sueño · ${duration(item.durationSeconds)}` })),
         ...growth.data.map((item) => ({ id: item.id, type: 'growth', occurredAt: item.measuredAt, detail: `Peso · ${(item.weightGrams / 1000).toFixed(1)} kg` })),
       ].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt)))
-    })
+      setLoading(false)
+    }
+    void loadEvents()
 
     return () => { cancelled = true }
   }, [childId])
 
-  const merged = useMemo(() => navigator.onLine ? events : [
-    ...events,
-    ...localRecords.map((record) => ({ id: record.id, type: record.entityType, occurredAt: String(record.payload.occurredAt ?? record.payload.startedAt ?? record.payload.measuredAt), detail: 'Registro guardado localmente' })),
-  ].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt)), [events, localRecords])
+  const merged = useMemo(() => {
+    const byId = new Map<string, ActivityEvent>(events.map((event) => [event.id, event]))
+    if (!navigator.onLine) {
+      for (const record of localRecords) {
+        if (byId.has(record.id)) continue
+        byId.set(record.id, { id: record.id, type: record.entityType, occurredAt: String(record.payload.occurredAt ?? record.payload.startedAt ?? record.payload.measuredAt), detail: 'Registro guardado localmente' })
+      }
+    }
+    return [...byId.values()].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
+  }, [events, localRecords])
 
   if (!family) return <p className="text-muted-foreground">Selecciona una familia primero.</p>
 
@@ -113,5 +126,5 @@ export function HomePage() {
     { label: 'Crecimiento', value: 'Ver medidas', icon: Ruler, to: '/app/crecimiento', className: 'bg-[var(--module-growth)] text-[#35684B]' },
   ]
 
-  return <div className="mx-auto max-w-5xl space-y-5"><div className="flex items-start justify-between gap-3"><div><p className="text-primary font-semibold">Anyalí</p><h1 className="mt-3 text-2xl font-bold">Hola, familia</h1></div><SyncStatus familyId={family.id} /></div>{child ? <><Card className="border-0 bg-[var(--primary-light)] shadow-none"><CardContent className="flex items-center justify-between gap-3 p-4"><div className="flex items-center gap-3"><span className="bg-primary/15 text-primary flex size-11 items-center justify-center rounded-full"><Baby className="size-5" /></span><div><p className="font-semibold">{child.name}</p><p className="text-muted-foreground text-sm">{formatAge(child.birthDate)}</p></div></div><select aria-label="Cambiar perfil" value={childId} onChange={(event) => setChildId(event.target.value)} className="max-w-28 bg-transparent text-sm font-medium outline-none">{children.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></CardContent></Card><section><h2 className="mb-3 text-base font-bold">Registro rápido</h2><div className="grid grid-cols-2 gap-3">{cards.map(({ label, value, icon: Icon, to, className }) => <Link key={label} to={to} className={`${className} min-h-28 rounded-2xl p-4 shadow-none transition-opacity hover:opacity-90`}><Icon className="mb-3 size-5" /><p className="text-sm">{label}</p><p className="mt-1 font-bold">{value}</p></Link>)}</div></section><section><h2 className="mb-3 text-base font-bold">Actividad reciente</h2><Card className="shadow-none"><CardContent className="divide-y p-0">{merged.slice(0, 4).map((event) => <div className="p-4" key={event.id}><p className="font-medium">{event.detail}</p><p className="text-muted-foreground mt-1 text-xs">{formatDateTime(event.occurredAt)}</p></div>)}{merged.length === 0 ? <p className="text-muted-foreground p-4 text-sm">Aquí aparecerán sus primeros momentos importantes.</p> : null}</CardContent></Card></section></> : <Card><CardContent className="p-6 text-sm text-muted-foreground">Crea un perfil infantil para comenzar a registrar el cuidado diario.</CardContent></Card>}</div>
+  return <div className="mx-auto max-w-5xl space-y-5"><div className="flex items-start justify-between gap-3"><div><p className="text-primary font-semibold">Anyalí</p><h1 className="mt-3 text-2xl font-bold">Hola, familia</h1></div><SyncStatus familyId={family.id} /></div>{child ? <><Card className="border-0 bg-[var(--primary-light)] shadow-none"><CardContent className="flex items-center justify-between gap-3 p-4"><div className="flex items-center gap-3"><span className="bg-primary/15 text-primary flex size-11 items-center justify-center rounded-full"><Baby className="size-5" /></span><div><p className="font-semibold">{child.name}</p><p className="text-muted-foreground text-sm">{formatAge(child.birthDate)}</p></div></div><select aria-label="Cambiar perfil" value={childId} onChange={(event) => setChildId(event.target.value)} className="max-w-28 bg-transparent text-sm font-medium outline-none">{children.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></CardContent></Card><section><h2 className="mb-3 text-base font-bold">Registro rápido</h2><div className="grid grid-cols-2 gap-3">{cards.map(({ label, value, icon: Icon, to, className }) => <Link key={label} to={to} className={`${className} min-h-28 rounded-2xl p-4 shadow-none transition-opacity hover:opacity-90`}><Icon className="mb-3 size-5" /><p className="text-sm">{label}</p><p className="mt-1 font-bold">{value}</p></Link>)}</div></section><section><h2 className="mb-3 text-base font-bold">Actividad reciente</h2><Card className="shadow-none"><CardContent className="divide-y p-0">{loading ? <LoadingState label="Cargando actividad reciente…" /> : <>{merged.slice(0, 4).map((event) => <div className="p-4" key={event.id}><p className="font-medium">{event.detail}</p><p className="text-muted-foreground mt-1 text-xs">{formatDateTime(event.occurredAt)}</p></div>)}{merged.length === 0 ? <p className="text-muted-foreground p-4 text-sm">Aquí aparecerán sus primeros momentos importantes.</p> : null}</>}</CardContent></Card></section></> : <Card><CardContent className="p-6 text-sm text-muted-foreground">Crea un perfil infantil para comenzar a registrar el cuidado diario.</CardContent></Card>}</div>
 }

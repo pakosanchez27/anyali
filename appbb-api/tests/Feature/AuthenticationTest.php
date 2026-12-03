@@ -15,7 +15,7 @@ class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_a_user_can_register_and_receives_a_verification_notification(): void
+    public function test_a_user_can_register_without_receiving_a_verification_notification(): void
     {
         Notification::fake();
 
@@ -33,7 +33,7 @@ class AuthenticationTest extends TestCase
             ->assertJsonPath('displayName', 'Ana Pérez')
             ->assertJsonPath('email', 'ana@example.com');
         $this->assertDatabaseHas('users', ['email' => 'ana@example.com', 'name' => 'Ana Pérez']);
-        Notification::assertSentTo(User::query()->where('email', 'ana@example.com')->firstOrFail(), 'Illuminate\Auth\Notifications\VerifyEmail');
+        Notification::assertNothingSent();
     }
 
     public function test_registration_requires_a_confirmed_secure_password(): void
@@ -65,6 +65,21 @@ class AuthenticationTest extends TestCase
             'email' => $user->email,
             'password' => 'password-incorrecta',
         ])->assertTooManyRequests()->assertJsonPath('code', 'TOO_MANY_ATTEMPTS');
+    }
+
+    public function test_verification_email_resend_is_disabled(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+
+        $this->withoutMiddleware(ValidateCsrfToken::class)
+            ->withHeader('Origin', 'http://localhost')
+            ->actingAs($user, 'sanctum')
+            ->withSession([])
+            ->postJson('/api/v1/auth/email/verification-notification')
+            ->assertNoContent();
+
+        Notification::assertNothingSent();
     }
 
     public function test_password_reset_is_one_time_and_revokes_existing_sessions(): void

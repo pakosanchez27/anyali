@@ -35,7 +35,6 @@ class AuthController extends Controller
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
         FamilyMember::claimInvitationsFor($user);
-        $user->sendEmailVerificationNotification();
 
         return (new UserResource($user))->response()->setStatusCode(201);
     }
@@ -107,8 +106,7 @@ class AuthController extends Controller
 
     public function sendVerificationNotification(Request $request): Response
     {
-        $request->user()->sendEmailVerificationNotification();
-
+        // La verificación por correo está desactivada temporalmente.
         return response()->noContent();
     }
 

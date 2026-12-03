@@ -131,7 +131,7 @@ class FamilyMemberController extends ApiController
             ->get()
             ->each(fn ($child) => $child->permissions()->updateOrCreate(
                 ['family_member_id' => $member->getKey()],
-                ['can_view' => true, 'can_create' => false, 'can_edit' => false],
+                ['can_view' => true, 'can_create' => true, 'can_edit' => true],
             ));
     }
 
