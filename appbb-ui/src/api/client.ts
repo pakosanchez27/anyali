@@ -108,6 +108,7 @@ export const api = {
   listFamilies: () => request<ApiList<Family>>('/families'),
   createFamily: (body: FamilyCreateRequest) => request<Family>('/families', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   updateFamily: (familyId: string, body: FamilyUpdateRequest) => request<Family>(`/families/${familyId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  resetFamilyRecords: (familyId: string) => request<{ resetAt: string }>(`/families/${familyId}/records`, { method: 'DELETE' }),
   listFamilyMembers: (familyId: string) => request<ApiList<FamilyMember>>(`/families/${familyId}/members`),
   inviteFamilyMember: (familyId: string, body: InvitationCreateRequest) => request<FamilyMember>(`/families/${familyId}/members`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   updateFamilyMember: (familyId: string, memberId: string, body: MemberUpdateRequest) => request<FamilyMember>(`/families/${familyId}/members/${memberId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
@@ -150,6 +151,6 @@ export const api = {
   pullSyncChanges: (familyId: string, cursor?: string) => {
     const params = new URLSearchParams({ familyId })
     if (cursor) params.set('cursor', cursor)
-    return request<{ changes: SyncOperation[]; nextCursor: string }>(`/sync/pull?${params.toString()}`)
+    return request<{ changes: SyncOperation[]; nextCursor: string; resetAt: string | null }>(`/sync/pull?${params.toString()}`)
   },
 }

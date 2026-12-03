@@ -617,6 +617,57 @@ export interface paths {
         };
         trace?: never;
     };
+    "/families/{familyId}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                familyId: components["parameters"]["FamilyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Elimina todos los registros de cuidado de la familia
+         * @description Solo propietarios y administradores. Conserva la familia, los perfiles y los cuidadores.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familyId: components["parameters"]["FamilyId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Registros eliminados */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataResetResponse"];
+                    };
+                };
+                /** @description El rol no puede restablecer la información */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFoundError"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/families/{familyId}/members": {
         parameters: {
             query?: never;
@@ -1571,6 +1622,8 @@ export interface components {
             countryCode: string;
             /** @enum {string} */
             role: "owner" | "admin" | "caregiver";
+            /** Format: date-time */
+            dataResetAt?: string | null;
             createdAt: components["schemas"]["Timestamp"];
             updatedAt: components["schemas"]["Timestamp"];
         };
@@ -1960,6 +2013,11 @@ export interface components {
         SyncPullResponse: {
             changes: components["schemas"]["SyncOperation"][];
             nextCursor: string;
+            /** Format: date-time */
+            resetAt: string | null;
+        };
+        DataResetResponse: {
+            resetAt: components["schemas"]["Timestamp"];
         };
         ApiError: {
             /** @example UNAUTHENTICATED */

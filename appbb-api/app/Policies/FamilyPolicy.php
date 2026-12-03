@@ -38,4 +38,12 @@ class FamilyPolicy
     {
         return $family->roleFor($user)?->canManageFamily() ?? false;
     }
+
+    /**
+     * Determine whether the user can permanently delete every care record in the family.
+     */
+    public function resetData(User $user, Family $family): bool
+    {
+        return $family->roleFor($user)?->canManageFamily() ?? false;
+    }
 }

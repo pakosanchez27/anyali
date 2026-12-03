@@ -87,6 +87,33 @@ export async function syncFamily(familyId: string) {
   activeSyncs.add(familyId)
 
   try {
+    const cursor = await db.cursors.get(familyId)
+    let pull = await api.pullSyncChanges(familyId, cursor?.cursor)
+    const serverResetAt = pull.resetAt ?? null
+    const knownResetAt = cursor?.resetAt ?? null
+
+    if (serverResetAt !== knownResetAt && serverResetAt) {
+      pull = await api.pullSyncChanges(familyId)
+      await db.transaction('rw', [db.records, db.outbox, db.conflicts, db.activeBreastfeedingSessions, db.activeSleepSessions], async () => {
+        const cutoff = Date.parse(serverResetAt)
+        await db.records.where('familyId').equals(familyId).filter((record) =>
+          record.entityType !== 'child' && (record.syncState === 'synced' || Date.parse(record.localUpdatedAt) <= cutoff),
+        ).delete()
+        await db.outbox.where('familyId').equals(familyId).filter((operation) =>
+          operation.entityType !== 'child' && Date.parse(operation.occurredAt) <= cutoff,
+        ).delete()
+        await db.conflicts.where('familyId').equals(familyId).filter((conflict) =>
+          conflict.entityType !== 'child' && Date.parse(conflict.detectedAt) <= cutoff,
+        ).delete()
+        await db.activeBreastfeedingSessions.where('familyId').equals(familyId).filter((session) => Date.parse(session.updatedAt) <= cutoff).delete()
+        await db.activeSleepSessions.where('familyId').equals(familyId).filter((session) => Date.parse(session.updatedAt) <= cutoff).delete()
+      })
+    }
+    await db.transaction('rw', db.records, db.cursors, async () => {
+      for (const change of pull.changes) await applyServerChange(change)
+      await db.cursors.put({ familyId, cursor: pull.nextCursor, resetAt: serverResetAt, updatedAt: now() })
+    })
+
     const pending = await db.outbox
       .where('[familyId+nextAttemptAt]')
       .between([familyId, Dexie.minKey], [familyId, now()], true, true)
@@ -125,12 +152,6 @@ export async function syncFamily(familyId: string) {
       })
     }
 
-    const cursor = await db.cursors.get(familyId)
-    const pull = await api.pullSyncChanges(familyId, cursor?.cursor)
-    await db.transaction('rw', db.records, db.cursors, async () => {
-      for (const change of pull.changes) await applyServerChange(change)
-      await db.cursors.put({ familyId, cursor: pull.nextCursor, updatedAt: now() })
-    })
   } catch {
     const pending = await db.outbox.where('familyId').equals(familyId).toArray()
     await Promise.all(pending.map(({ operationId }) => markRetry(operationId)))

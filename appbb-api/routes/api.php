@@ -30,6 +30,7 @@ Route::prefix('v1')->group(function (): void {
         Route::scopeBindings()->group(function (): void {
             Route::get('/families/{family}', [FamilyController::class, 'show']);
             Route::patch('/families/{family}', [FamilyController::class, 'update']);
+            Route::delete('/families/{family}/records', [FamilyController::class, 'resetRecords']);
 
             Route::get('/families/{family}/members', [FamilyMemberController::class, 'index']);
             Route::post('/families/{family}/members', [FamilyMemberController::class, 'store']);

@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\FamilyRole;
+use App\Models\CareRecord;
+use App\Models\Child;
 use App\Models\Family;
 use App\Models\FamilyMember;
+use App\Models\SyncOperation;
 use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -117,6 +120,49 @@ class FamilyTest extends TestCase
             ->assertJsonPath('name', 'Familia Actualizada')
             ->assertJsonPath('timezone', 'America/Tijuana')
             ->assertJsonPath('role', 'admin');
+    }
+
+    public function test_only_a_manager_can_reset_every_family_record(): void
+    {
+        $family = Family::factory()->create();
+        $child = Child::factory()->for($family)->create();
+        $owner = User::factory()->create();
+        FamilyMember::factory()->owner()->for($family)->for($owner)->create();
+        CareRecord::factory()->for($family)->for($child)->create();
+        SyncOperation::factory()->for($family)->create(['entity_type' => 'diaper_change']);
+
+        $caregiver = User::factory()->create();
+        FamilyMember::factory()->caregiver()->for($family)->for($caregiver)->create();
+
+        $this->actingAsMember($caregiver)
+            ->deleteJson('/api/v1/families/'.$family->public_id.'/records')
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('care_records', 1);
+
+        $response = $this->actingAsMember($owner)
+            ->deleteJson('/api/v1/families/'.$family->public_id.'/records')
+            ->assertOk()
+            ->assertJsonStructure(['resetAt']);
+
+        $this->assertDatabaseCount('care_records', 0);
+        $this->assertDatabaseCount('sync_operations', 0);
+        $this->assertSame($response->json('resetAt'), $family->fresh()->data_reset_at?->toISOString());
+        $this->assertDatabaseHas('children', ['id' => $child->id]);
+        $this->assertDatabaseHas('family_members', ['family_id' => $family->id, 'user_id' => $caregiver->id]);
+
+        $oldOperation = [
+            'operationId' => (string) Str::uuid7(),
+            'familyId' => $family->public_id,
+            'entityType' => 'diaper_change',
+            'entityId' => (string) Str::uuid7(),
+            'action' => 'create',
+            'occurredAt' => now()->subMinute()->toISOString(),
+            'payload' => ['childId' => $child->public_id, 'type' => 'wet', 'occurredAt' => now()->toISOString()],
+        ];
+        $this->actingAsMember($owner)->postJson('/api/v1/sync/push', ['operations' => [$oldOperation]])
+            ->assertOk()->assertJsonPath('results.0.status', 'rejected');
+        $this->assertDatabaseMissing('care_records', ['public_id' => $oldOperation['entityId']]);
     }
 
     public function test_family_creation_validates_the_contract_payload(): void

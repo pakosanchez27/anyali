@@ -25,6 +25,7 @@ export type OutboxItem = SyncOperation & {
 export type SyncCursor = {
   familyId: string
   cursor: string
+  resetAt?: string | null
   updatedAt: string
 }
 

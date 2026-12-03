@@ -9,6 +9,8 @@ use App\Models\SyncOperation;
 use App\Models\User;
 use App\Sync\Handlers\CareRecordSyncHandler;
 use App\Sync\Handlers\ChildSyncHandler;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class SyncEngine
 {
@@ -30,6 +32,15 @@ class SyncEngine
      */
     public function push(Family $family, User $user, array $operation): array
     {
+        return DB::transaction(function () use ($family, $user, $operation): array {
+            $lockedFamily = Family::query()->whereKey($family->getKey())->lockForUpdate()->firstOrFail();
+
+            return $this->pushLocked($lockedFamily, $user, $operation);
+        });
+    }
+
+    private function pushLocked(Family $family, User $user, array $operation): array
+    {
         $operationId = (string) $operation['operationId'];
         $existing = $this->existingOperation($family, $operationId);
 
@@ -39,6 +50,12 @@ class SyncEngine
                 : $existing->status;
 
             return ['operationId' => $operationId, 'status' => $status->value];
+        }
+
+        if ($operation['entityType'] !== 'child' && $family->data_reset_at !== null && Carbon::parse((string) $operation['occurredAt'])->lessThanOrEqualTo($family->data_reset_at)) {
+            $this->record($family, $user, $operation, SyncStatus::Rejected);
+
+            return ['operationId' => $operationId, 'status' => SyncStatus::Rejected->value];
         }
 
         $handler = $this->handlerFor((string) $operation['entityType']);
@@ -63,7 +80,7 @@ class SyncEngine
     /**
      * Return every accepted change after the cursor.
      *
-     * @return array{changes: array<int, array<string, mixed>>, nextCursor: string}
+     * @return array{changes: array<int, array<string, mixed>>, nextCursor: string, resetAt: string|null}
      */
     public function pull(Family $family, ?string $cursor, int $limit = 200): array
     {
@@ -81,6 +98,7 @@ class SyncEngine
         return [
             'changes' => SyncOperationResource::collection($operations)->resolve(),
             'nextCursor' => (string) ($operations->last()?->getKey() ?? $after),
+            'resetAt' => $family->data_reset_at?->toISOString(),
         ];
     }
 

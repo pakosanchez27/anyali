@@ -223,6 +223,20 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Family' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /families/{familyId}/records:
+    parameters:
+      - $ref: '#/components/parameters/FamilyId'
+    delete:
+      summary: Elimina todos los registros de cuidado de la familia
+      description: Solo propietarios y administradores. Conserva la familia, los perfiles y los cuidadores.
+      responses:
+        '200':
+          description: Registros eliminados
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DataResetResponse' }
+        '403': { description: El rol no puede restablecer la información }
+        '404': { $ref: '#/components/responses/NotFoundError' }
   /families/{familyId}/members:
     parameters:
       - $ref: '#/components/parameters/FamilyId'
@@ -693,6 +707,7 @@ components:
         timezone: { type: string, examples: ['America/Mexico_City'] }
         countryCode: { type: string, pattern: '^[A-Z]{2}$', examples: ['MX'] }
         role: { type: string, enum: [owner, admin, caregiver] }
+        dataResetAt: { type: [string, 'null'], format: date-time }
         createdAt: { $ref: '#/components/schemas/Timestamp' }
         updatedAt: { $ref: '#/components/schemas/Timestamp' }
     FamilyCreateRequest:
@@ -1151,12 +1166,18 @@ components:
           items: { $ref: '#/components/schemas/SyncOperationResult' }
     SyncPullResponse:
       type: object
-      required: [changes, nextCursor]
+      required: [changes, nextCursor, resetAt]
       properties:
         changes:
           type: array
           items: { $ref: '#/components/schemas/SyncOperation' }
         nextCursor: { type: string }
+        resetAt: { type: [string, 'null'], format: date-time }
+    DataResetResponse:
+      type: object
+      required: [resetAt]
+      properties:
+        resetAt: { $ref: '#/components/schemas/Timestamp' }
     ApiError:
       type: object
       required: [code, message]

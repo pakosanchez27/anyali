@@ -82,4 +82,26 @@ class FamilyController extends ApiController
 
         return new FamilyResource($family);
     }
+
+    /**
+     * Permanently delete every care record in the family and reset the sync change log.
+     */
+    public function resetRecords(Request $request, Family $family): JsonResponse
+    {
+        $this->membership($family, $request);
+
+        Gate::authorize('resetData', $family);
+
+        $resetAt = DB::transaction(function () use ($family) {
+            $lockedFamily = Family::query()->whereKey($family->getKey())->lockForUpdate()->firstOrFail();
+            $resetAt = now();
+            $lockedFamily->careRecords()->delete();
+            $lockedFamily->syncOperations()->where('entity_type', '!=', 'child')->delete();
+            $lockedFamily->forceFill(['data_reset_at' => $resetAt->format('Y-m-d H:i:s.u')])->save();
+
+            return $lockedFamily->fresh()->data_reset_at;
+        });
+
+        return response()->json(['resetAt' => $resetAt->toISOString()]);
+    }
 }

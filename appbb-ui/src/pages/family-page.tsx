@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { MailPlus, ShieldCheck, Trash2 } from 'lucide-react'
+import { MailPlus, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { api } from '@/api/client'
@@ -7,9 +7,11 @@ import type { Child, FamilyMember } from '@/api/schema'
 import { LoadingState } from '@/components/feedback-states'
 import { FormDialog } from '@/components/form-dialog'
 import { useFamily } from '@/family/family-provider'
+import { syncFamily } from '@/offline/sync'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -26,6 +28,8 @@ export function FamilyPage() {
   const [inviteRole, setInviteRole] = useState<'admin' | 'caregiver'>('caregiver')
   const [saving, setSaving] = useState(false)
   const [inviteOpen, setInviteOpen] = useState(false)
+  const [resetOpen, setResetOpen] = useState(false)
+  const [resetting, setResetting] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -81,6 +85,20 @@ export function FamilyPage() {
     toast.success('Permiso actualizado')
   }
 
+  const resetRecords = async () => {
+    setResetting(true)
+    try {
+      await api.resetFamilyRecords(activeFamily.id)
+      await syncFamily(activeFamily.id)
+      setResetOpen(false)
+      toast.success('Información restablecida')
+    } catch {
+      toast.error('No se pudo restablecer la información. Inténtalo de nuevo.')
+    } finally {
+      setResetting(false)
+    }
+  }
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -102,7 +120,7 @@ export function FamilyPage() {
           <TabsTrigger value="members">Cuidadores <Badge variant="secondary" className="ml-1 px-1.5">{members.length}</Badge></TabsTrigger>
         </TabsList>
 
-        <TabsContent value="family" className="mt-5">
+        <TabsContent value="family" className="mt-5 space-y-5">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Datos de la familia</CardTitle>
@@ -120,6 +138,22 @@ export function FamilyPage() {
               </form>
             </CardContent>
           </Card>
+
+          {activeFamily.role !== 'caregiver' ? (
+            <Card className="border-destructive/30">
+              <CardHeader>
+                <CardTitle className="text-base">Zona de peligro</CardTitle>
+                <CardDescription>Elimina todos los registros de cuidado de la familia de una sola vez.</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-muted-foreground text-sm">Se conservan los perfiles de los niños, la familia y los cuidadores.</p>
+                <Button variant="destructive" className="w-full sm:w-auto" onClick={() => setResetOpen(true)}>
+                  <Trash2 />
+                  Restablecer información
+                </Button>
+              </CardContent>
+            </Card>
+          ) : null}
         </TabsContent>
 
         <TabsContent value="members" className="mt-5 space-y-5">
@@ -180,6 +214,29 @@ export function FamilyPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <TriangleAlert className="text-destructive size-5 shrink-0" />
+              ¿Restablecer toda la información?
+            </DialogTitle>
+            <DialogDescription>
+              Se eliminarán todos los registros de cuidado de la familia: tomas, pañales, sueño, crecimiento, salud, desarrollo y más, incluidos los pendientes de sincronizar. Esta acción no se puede deshacer y se aplicará en todos los dispositivos.
+            </DialogDescription>
+          </DialogHeader>
+          <p className="text-sm font-medium">Los perfiles de los niños, la familia y los cuidadores se conservan.</p>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline" disabled={resetting}>Cancelar</Button>
+            </DialogClose>
+            <Button variant="destructive" onClick={() => void resetRecords()} disabled={resetting}>
+              {resetting ? 'Eliminando…' : 'Sí, eliminar todo'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

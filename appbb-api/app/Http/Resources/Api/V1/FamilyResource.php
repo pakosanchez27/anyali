@@ -29,6 +29,7 @@ class FamilyResource extends JsonResource
             'timezone' => $this->timezone,
             'countryCode' => $this->country_code,
             'role' => $role instanceof FamilyRole ? $role->value : $role,
+            'dataResetAt' => $this->data_reset_at?->toISOString(),
             'createdAt' => $this->created_at?->toISOString(),
             'updatedAt' => $this->updated_at?->toISOString(),
         ];
